@@ -1,3 +1,4 @@
+import axios from "axios";
 import { useState } from "react";
 import {useForm} from "react-hook-form";
 
@@ -17,7 +18,7 @@ export default function SubmitGrievance(){
         setErrorMsg(null);
         setSuccessMsg(null);
         try {
-            //backend end point over here
+            await axios.post('http://localhost:4000/api/grievances', data);
             console.log("submit payload:", data);
             setSuccessMsg("Grievance submitted - you'll get an email ping when it reaches me.");
             reset();

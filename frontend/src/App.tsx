@@ -18,8 +18,8 @@ export default function App() {
         {/* Default Homepage */}
         <Route path='/' element ={
             <div className="flex flex-col items-center justify-center py-20 text-center">
-            <h2 className="text-3xl font-semibold text-gray-800 mb-2">Welcome to the Grievance Portal 💬</h2>
-            <p className="text-gray-600 mb-6">Kya hogaya babu, Kyu ghussa hogay tu...</p>
+            <h2 className="text-3xl font-semibold text-gray-800 mb-2">Welcome Madam Pillu 🐶</h2>
+            <p className="text-gray-600 mb-6">Kya hogaya babu, Kyu ghussa hain tu...</p>
             <Link to="/submit" className="bg-pink-500 text-white px-5 py-2 rounded-md shadow hover:bg-pink-600">
               Submit a Grievance
             </Link>
