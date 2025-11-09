@@ -1,6 +1,7 @@
-import axios from "axios";
 import { useState } from "react";
 import {useForm} from "react-hook-form";
+import apiClient from "../config/api";
+import { AxiosError } from "axios";
 
 type FormData = {
     title: string;
@@ -14,17 +15,19 @@ export default function SubmitGrievance(){
     const [successMsg, setSuccessMsg] = useState<string | null>(null);
     const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
-    const onSubmit = async (data: any) => {
+    const onSubmit = async (data: FormData) => {
         setErrorMsg(null);
         setSuccessMsg(null);
         try {
-            await axios.post('http://localhost:4000/api/grievances', data);
-            console.log("submit payload:", data);
+            await apiClient.post('/api/grievances', data);
             setSuccessMsg("Grievance submitted - you'll get an email ping when it reaches me.");
             reset();
         } catch (err) {
-            console.error(err);
-            setErrorMsg("Failed to submit. Try again.");
+            const axiosError = err as AxiosError<{ message?: string }>;
+            const errorMessage = axiosError.response?.data?.message 
+                || axiosError.message 
+                || "Failed to submit. Please try again.";
+            setErrorMsg(errorMessage);
         }
     };
 
@@ -38,17 +41,25 @@ export default function SubmitGrievance(){
                         <div className="flex items-start gap-2">
                             <strong className="mr-1">Success:</strong>
                             <span>{successMsg}</span>
-                            <button className="ml-auto text-green-600" onClick={() => setSuccessMsg(null)}>✕</button>
+                            <button 
+                                className="ml-auto text-green-600 hover:text-green-800" 
+                                onClick={() => setSuccessMsg(null)}
+                                aria-label="Close success message"
+                            >✕</button>
                         </div>
                     </div>
                 )}
                 
                 {errorMsg && (
-                    <div className="mb-4 rounded-md bg-green-50 border border-green-200 p-3 text-sm text-red-800">
+                    <div className="mb-4 rounded-md bg-red-50 border border-red-200 p-3 text-sm text-red-800">
                         <div className="flex items-start gap-2">
                             <strong className="mr-1">Error:</strong>
                             <span>{errorMsg}</span>
-                            <button className="ml-auto text-green-600" onClick={() => setErrorMsg(null)}>✕</button>
+                            <button 
+                                className="ml-auto text-red-600 hover:text-red-800" 
+                                onClick={() => setErrorMsg(null)}
+                                aria-label="Close error message"
+                            >✕</button>
                         </div>
                     </div>
                 )}
@@ -82,7 +93,8 @@ export default function SubmitGrievance(){
                     <div>
                         <label htmlFor="category" className="block text-sm font-medium text-gray-700 mb-1">Category (optional)</label>
                         <select 
-                            id="category" 
+                            id="category"
+                            {...register("category")}
                             className="block w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-pink-400"
                         >
                             <option value="">— choose —</option>
