@@ -2,6 +2,8 @@ import { Router } from "express";
 import { z } from "zod";
 import { getTransporter } from "../utils/mailer";
 import { prisma } from "../utils/prisma";
+import { createGrievanceLimiter } from "../middleware/rateLimiter";
+import { sanitizeForEmail } from "../utils/sanitize";
 
 const router = Router();
 
@@ -11,7 +13,7 @@ const grievanceSchema = z.object({
   category: z.string().optional(),
 });
 
-router.post("/", async (req, res) => {
+router.post("/", createGrievanceLimiter, async (req, res) => {
   const parsed = grievanceSchema.safeParse(req.body);
   if (!parsed.success) {
     const errors = parsed.error.flatten();
@@ -41,10 +43,10 @@ router.post("/", async (req, res) => {
         await transporter.sendMail({
           from: process.env.ALERT_FROM || process.env.SMTP_USER,
           to: process.env.ALERT_TO,
-          subject: `New grievance #${created.id}: ${created.title}`,
+          subject: `New grievance #${created.id}: ${sanitizeForEmail(created.title)}`,
           text: created.description,
-          html: `<p>${created.description}</p><small>Category: ${
-            created.category ?? "N/A"
+          html: `<p>${sanitizeForEmail(created.description)}</p><small>Category: ${
+            created.category ? sanitizeForEmail(created.category) : "N/A"
           }</small>`,
           replyTo: process.env.SMTP_USER,
         });

@@ -10,14 +10,16 @@ function createTransporter() {
     console.warn("⚠️  Mailer env vars are missing; mail will not be sent.");
   }
 
+  const isProduction = process.env.NODE_ENV === "production";
+  
   const transporter = nodemailer.createTransport({
     host: SMTP_HOST,
     port: Number(SMTP_PORT || 587),
     secure: SMTP_SECURE === "true",
     auth:
       SMTP_USER && SMTP_PASS ? { user: SMTP_USER, pass: SMTP_PASS } : undefined,
-    logger: true,
-    debug: true,
+    logger: !isProduction, // Only log in development
+    debug: !isProduction, // Only debug in development
   });
 
   return transporter;
