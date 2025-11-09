@@ -1,54 +1,73 @@
+// src/utils/env.ts
 import { z } from "zod";
 
-const envSchema = z.object({
-  NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-  PORT: z.string().regex(/^\d+$/).transform(Number).default("4000"),
+const EnvSchema = z.object({
+  NODE_ENV: z
+    .enum(["development", "test", "production"])
+    .default("development"),
+
+  // numbers/booleans: coerce from strings safely
+  PORT: z.coerce.number().int().positive().default(4000),
+
+  // prisma/mongo connection URL (keep the same key you actually use)
   DATABASE_URL: z.string().url("DATABASE_URL must be a valid URL"),
-  
-  // SMTP (optional in dev, required in production)
+
+  // SMTP (optional in dev, required in prod – validated below)
   SMTP_HOST: z.string().optional(),
-  SMTP_PORT: z
-    .string()
-    .regex(/^\d+$/)
-    .transform(Number)
-    .optional(),
-  SMTP_SECURE: z
-    .string()
-    .transform((val) => val === "true")
-    .optional(),
+  SMTP_PORT: z.coerce.number().int().optional(),
+  SMTP_SECURE: z.coerce.boolean().optional(), // parses "true"/"false"/1/0
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
-  ALERT_FROM: z.string().optional(),
-  ALERT_TO: z.string().optional(),
-  
-  // CORS
+  ALERT_FROM: z.string().email().optional(),
+  ALERT_TO: z.string().email().optional(),
+
+  // Comma-separated string of origins; we’ll split into an array after parse
   CORS_ORIGINS: z.string().optional(),
 });
 
-type Env = z.infer<typeof envSchema>;
+export type Env = z.infer<typeof EnvSchema> & {
+  CORS_ORIGINS_ARR: string[];
+};
 
-let env: Env;
+const parsed = EnvSchema.safeParse(process.env);
 
-export function validateEnv(): Env {
-  try {
-    env = envSchema.parse(process.env);
-    return env;
-  } catch (error) {
-    if (error instanceof z.ZodError) {
-      console.error("❌ Environment variable validation failed:");
-      error.errors.forEach((err) => {
-        console.error(`  - ${err.path.join(".")}: ${err.message}`);
-      });
-      process.exit(1);
-    }
-    throw error;
+if (!parsed.success) {
+  console.error("❌ Environment variable validation failed:");
+  for (const issue of parsed.error.issues) {
+    console.error(`  - ${issue.path.join(".")}: ${issue.message}`);
+  }
+  // do not proceed with a bad env in production
+  process.exit(1);
+}
+
+const base = parsed.data;
+
+// turn "https://a.com,https://b.com" into ["https://a.com","https://b.com"]
+const CORS_ORIGINS_ARR = (base.CORS_ORIGINS ?? "")
+  .split(",")
+  .map((s) => s.trim())
+  .filter(Boolean);
+
+// In production, ensure SMTP is fully configured if you plan to send emails
+if (base.NODE_ENV === "production") {
+  const requiredIfProd: Array<keyof typeof base> = [
+    "SMTP_HOST",
+    "SMTP_PORT",
+    "SMTP_USER",
+    "SMTP_PASS",
+    "ALERT_FROM",
+    "ALERT_TO",
+  ];
+  const missing = requiredIfProd.filter((k) => base[k] === undefined);
+  if (missing.length) {
+    console.error(
+      `❌ Missing SMTP env vars in production: ${missing.join(", ")}`
+    );
+    process.exit(1);
   }
 }
 
-export function getEnv(): Env {
-  if (!env) {
-    env = validateEnv();
-  }
-  return env;
-}
-
+export const env: Env = {
+  ...base,
+  CORS_ORIGINS_ARR,
+};
